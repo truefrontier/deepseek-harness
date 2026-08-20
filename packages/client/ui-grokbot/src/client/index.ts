@@ -1,7 +1,7 @@
 /**
  * Grokbot browser half: Bot roster, Watch computer, settings cards, @Bots, theme.
  */
-import type { ClientContext, SessionId, SettingsScope, SettingsScopeSnapshot } from '@deepseek-ai/dsh-client-runtime/client'
+import type { ClientContext, SessionId, SettingsScope, SettingsScopeSnapshot, WorkspaceId } from '@deepseek-ai/dsh-client-runtime/client'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
 import type { InputTriggerServiceContract, InputTriggerSource } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -47,7 +47,7 @@ export function apply(ctx: ClientContext): void {
   )
   ctx.effect(() => {
     /* v8 ignore next -- node plugin-bench has no document; the web fiber always does. */
-    if (typeof document === 'undefined') return
+    if (typeof document === 'undefined') return () => {}
     document.documentElement.dataset.grokbot = ''
     const tag = document.createElement('style')
     tag.dataset.plugin = '@deepseek-ai/dsh-client-ui-grokbot'
@@ -155,11 +155,12 @@ export function apply(ctx: ClientContext): void {
 
   const profile = textSource('')
   ctx.effect(() => {
-    void ctx.connection.api.host.describe({}).then((response) => {
+    void hostApi(ctx).describe({}).then((response) => {
       /* v8 ignore next -- Host describe failures leave the profile chip empty. */
       if (!response.result.ok) return
       profile.set(profileNameFromHome(response.result.value.home))
     })
+    return () => {}
   }, 'ui-grokbot: profile')
   ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
     name: 'sidebar.footer.action',
@@ -254,7 +255,7 @@ async function ensureSession(ctx: ClientContext): Promise<SessionId> {
   const list = ctx.workspaces.list.getSnapshot()
   let workspaceId = list.recentWorkspaceId ?? list.items[0]?.workspaceId
   if (workspaceId === undefined) {
-    const response = await ctx.connection.api.host.describe({})
+    const response = await hostApi(ctx).describe({})
     /* v8 ignore next 3 -- Host describe failures abort Bot session bind. */
     if (!response.result.ok) {
       throw new Error(response.result.error.message)
@@ -262,9 +263,42 @@ async function ensureSession(ctx: ClientContext): Promise<SessionId> {
     const created = await ctx.workspaces.create({ path: response.result.value.home || response.result.value.cwd })
     workspaceId = created.workspaceId
   }
-  const sessionId = await ctx.sessions.create({ workspaceId })
+  const sessionId = await mintSession(ctx, workspaceId)
   ctx.sessions.open(sessionId)
   return sessionId
+}
+
+/**
+ * Mint a Session through the runtime create that is not on the ISessions face.
+ * Binding a Bot or group cannot use `connectWorkspace`, which reuses the workspace blank session.
+ * @param ctx - client root context.
+ * @param workspaceId - workspace the new Session belongs to.
+ * @returns the minted session id.
+ */
+function mintSession(ctx: ClientContext, workspaceId: WorkspaceId): Promise<SessionId> {
+  return (ctx.sessions as ClientContext['sessions'] & {
+    create(opts: { workspaceId: WorkspaceId }): Promise<SessionId>
+  }).create({ workspaceId })
+}
+
+function hostApi(ctx: ClientContext): {
+  describe(payload: object): Promise<{
+    result:
+      | { ok: true; value: { home: string; cwd: string } }
+      | { ok: false; error: { message: string } }
+  }>
+} {
+  return (ctx.get('connection') as {
+    api: {
+      host: {
+        describe(payload: object): Promise<{
+          result:
+            | { ok: true; value: { home: string; cwd: string } }
+            | { ok: false; error: { message: string } }
+        }>
+      }
+    }
+  }).api.host
 }
 
 function autoReviewInject(scope: SettingsScope<AutoReviewView>) {

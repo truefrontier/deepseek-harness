@@ -288,7 +288,7 @@ function BotRow(props: {
 }) {
   const { bot, t } = props
   return (
-    <li className={[css.row, props.active ? css.active : '', props.hidden ? css.hidden : ''].filter(item => item.length > 0).join(' ')}>
+    <li className={classNames(css.row, props.active ? css.active : '', props.hidden ? css.hidden : '')}>
       <button type="button" className={css.rowMain} onClick={props.onOpen} aria-label={bot.name}>
         <BotMark name={bot.name} size={40} />
         <span className={css.meta}>
@@ -349,7 +349,7 @@ function GroupRow(props: {
 }) {
   const { group, t } = props
   return (
-    <li className={[css.row, props.active ? css.active : ''].filter(item => item.length > 0).join(' ')}>
+    <li className={classNames(css.row, props.active ? css.active : '')}>
       <button type="button" className={css.rowMain} onClick={props.onOpen} aria-label={group.name}>
         <GroupMark names={props.names} size={40} />
         <span className={css.meta}>
@@ -405,6 +405,10 @@ function sortChats(rows: ChatRow[], sessions: SessionListState): ChatRow[] {
 
 function chatStamp(row: ChatRow, sessions: SessionListState): number {
   return sessionStamp(sessions, row.kind === 'bot' ? row.bot.sessionId : row.group.sessionId)
+}
+
+function classNames(...parts: Array<string | undefined>): string {
+  return parts.filter((item): item is string => item !== undefined && item.length > 0).join(' ')
 }
 
 function formatStamp(updatedAt: number, now: number, yesterday: string): string {

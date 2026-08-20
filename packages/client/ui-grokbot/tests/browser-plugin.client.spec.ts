@@ -192,9 +192,12 @@ describe('ui-grokbot browser half', () => {
     await vi.waitFor(() => expect(workspaces.create).toHaveBeenCalled())
     await vi.waitFor(() => expect(sessions.create).toHaveBeenCalled())
     workspaces.list.getSnapshot.mockReturnValueOnce({ items: [], recentWorkspaceId: undefined })
-    ctx.connection.api.host.describe = vi.fn(async () => ({
+    const connection = ctx.get('connection') as {
+      api: { host: { describe: ReturnType<typeof vi.fn> } }
+    }
+    connection.api.host.describe = vi.fn(async () => ({
       result: { ok: true, value: { cwd: '/cwd', home: '' } },
-    })) as typeof ctx.connection.api.host.describe
+    }))
     face.openBot({ id: 'b1', sessionId: '' })
     await vi.waitFor(() => expect(workspaces.create).toHaveBeenCalledWith({ path: '/cwd' }))
     const stopRoster = face.hooks.roster.subscribe(() => {})

@@ -12,6 +12,8 @@
     { "path": "../ui-conversation" },
     { "path": "../ui-input-trigger" },
     { "path": "../ui-layout" },
+    { "path": "../ui-primitives" },
+    { "path": "../ui-settings" },
     { "path": "../ui-settings-plugins" },
     { "path": "../ui-sidebar" },
     { "path": "../ui-slots" },

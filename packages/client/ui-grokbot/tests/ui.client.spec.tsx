@@ -163,7 +163,13 @@ describe('settings cards', () => {
   })
 })
 
-function inspector(over: Partial<BotInspectorProps> & { roster?: RosterView; routines?: RoutineView[] } = {}): BotInspectorProps {
+function inspector(over: {
+  roster?: RosterView
+  routines?: RoutineView[]
+  sessionId?: string
+  useTakeover?: (select: (value: boolean) => boolean) => boolean
+  useSelectedBot?: (select: (value: string) => string) => string
+} = {}): BotInspectorProps {
   const roster = over.roster ?? { bots: [], groups: [] }
   const routines = over.routines ?? []
   return {
@@ -383,9 +389,11 @@ describe('GrokbotSessionHeader', () => {
 
 describe('sidebar chrome', () => {
   it('labels Plugins in the wide trigger and hides the word on the rail', () => {
-    const { rerender } = render(<PluginsTrigger wide t={t} />)
+    const unusedHook = (() => { throw new Error('unused') }) as never
+    const kit = { useSessions: unusedHook, useWorkspaces: unusedHook }
+    const { rerender } = render(<PluginsTrigger {...kit} wide t={t} />)
     expect(screen.getByText(en['settings.plugins'])).toBeDefined()
-    rerender(<PluginsTrigger wide={false} t={t} />)
+    rerender(<PluginsTrigger {...kit} wide={false} t={t} />)
     expect(screen.queryByText(en['settings.plugins'])).toBeNull()
   })
 
