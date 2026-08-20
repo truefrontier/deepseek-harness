@@ -342,6 +342,45 @@ export interface Config {
 
 Source: [`packages/attachment/attachment-local/src/index.ts:31`](../packages/attachment/attachment-local/src/index.ts)
 
+<a id="deepseek-aidsh-auto-review"></a>
+
+## `@deepseek-ai/dsh-auto-review`
+
+Requires: `tools`
+
+```ts config-catalog
+/** Entry configuration. */
+export interface Config {
+  /** Matching rules. */
+  rules: AutoReviewSettings['rules']
+  /** Local bash/pwsh gate. */
+  localToolPermission: AutoReviewSettings['localToolPermission']
+}
+
+/** Auto Review document. */
+export interface AutoReviewSettings {
+  /** Matching rules, Require wins. */
+  rules: AutoReviewRule[]
+  /** Gate for local `bash` / `pwsh` tool names. */
+  localToolPermission: LocalToolPermission
+}
+
+/** One persisted matching rule. */
+export interface AutoReviewRule {
+  /** Stable id. */
+  id: string
+  /** Tool name or `*` glob (prefix/suffix/contains). */
+  tool: string
+  /** Require Approval or Always Allow. */
+  action: 'require' | 'always-allow'
+}
+
+/** Local bash/pwsh gate. */
+export type LocalToolPermission = 'never' | 'ask' | 'always'
+```
+
+Source: [`packages/grokbot/auto-review/src/index.ts:26`](../packages/grokbot/auto-review/src/index.ts)
+
 <a id="deepseek-aidsh-bash-local"></a>
 
 ## `@deepseek-ai/dsh-bash-local`
@@ -388,6 +427,20 @@ export type Config = LocalConfig
 Depends on: [`LocalConfig`](#deepseek-aidsh-bash-local)
 
 Source: [`packages/shell/bash-sandbox/src/index.ts:35`](../packages/shell/bash-sandbox/src/index.ts)
+
+<a id="deepseek-aidsh-bot-roster"></a>
+
+## `@deepseek-ai/dsh-bot-roster`
+
+```ts config-catalog
+/** Plugin configuration. */
+export interface Config {
+  /** JSON persist path; default `$DSH_HOME/storages/grokbot-roster.json`. */
+  statePath?: string
+}
+```
+
+Source: [`packages/grokbot/bot-roster/src/index.ts:43`](../packages/grokbot/bot-roster/src/index.ts)
 
 <a id="deepseek-aidsh-client-connection"></a>
 
@@ -533,6 +586,20 @@ export interface ToolResultPruneConfig {
 
 Source: [`packages/compaction/compaction-tool-result-pruner/src/types.ts:4`](../packages/compaction/compaction-tool-result-pruner/src/types.ts)
 
+<a id="deepseek-aidsh-computer-use"></a>
+
+## `@deepseek-ai/dsh-computer-use`
+
+```ts config-catalog
+/** Plugin configuration. */
+export interface Config {
+  /** Reserved for later desktop-template selection. */
+  template?: string
+}
+```
+
+Source: [`packages/grokbot/computer-use/src/index.ts:27`](../packages/grokbot/computer-use/src/index.ts)
+
 <a id="deepseek-aidsh-cordis-host-runner"></a>
 
 ## `@deepseek-ai/dsh-cordis-host-runner`
@@ -582,10 +649,18 @@ export interface Config {
   cwd?: string
   /** E2B sandbox lifetime in milliseconds; expiry always deletes the sandbox. */
   timeoutMs?: number
+  /**
+   * Keep the sandbox id across host disposal so a later process can reconnect.
+   * Missing keys do not fail plugin load; {@link E2BRuntime.getSandbox} still
+   * requires a key.
+   */
+  persist?: boolean
+  /** JSON file holding `{ sandboxId }` when {@link Config.persist} is true. */
+  statePath?: string
 }
 ```
 
-Source: [`packages/e2b/e2b/src/index.ts:43`](../packages/e2b/e2b/src/index.ts)
+Source: [`packages/e2b/e2b/src/index.ts:52`](../packages/e2b/e2b/src/index.ts)
 
 <a id="deepseek-aidsh-experimental-agent-team"></a>
 
@@ -1405,6 +1480,50 @@ export interface ReconnectConfig {
 
 Source: [`packages/mcp/mcp-client/src/index.ts:98`](../packages/mcp/mcp-client/src/index.ts)
 
+<a id="deepseek-aidsh-mcp-plugins"></a>
+
+## `@deepseek-ai/dsh-mcp-plugins`
+
+Requires: `tools`
+
+```ts config-catalog
+/** Entry configuration (composition defaults). */
+export interface Config {
+  /** Initial server list. */
+  servers: McpPluginsSettings['servers']
+}
+
+/** Settings document. */
+export interface McpPluginsSettings {
+  /** Configured servers. */
+  servers: McpServerSpec[]
+}
+
+/** One user-authored MCP server row. */
+export interface McpServerSpec {
+  /** Unique `serverName` for `mcp__<serverName>__*` tool names. */
+  serverName: string
+  /** Transport. */
+  transport: 'stdio' | 'streamable-http'
+  /** stdio executable. */
+  command: string
+  /** stdio arguments. */
+  args: string[]
+  /** Extra env for stdio. */
+  env: Record<string, string>
+  /** stdio working directory. */
+  cwd: string
+  /** Streamable HTTP URL. */
+  url: string
+  /** Extra HTTP headers. */
+  headers: Record<string, string>
+  /** Per-server custom instructions (settings only in this phase). */
+  instructions: string
+}
+```
+
+Source: [`packages/grokbot/mcp-plugins/src/index.ts:30`](../packages/grokbot/mcp-plugins/src/index.ts)
+
 <a id="deepseek-aidsh-message-feedback"></a>
 
 ## `@deepseek-ai/dsh-message-feedback`
@@ -1588,6 +1707,20 @@ export interface Config {
 ```
 
 Source: [`packages/guard/repeat-tool-reminder/src/index.ts:28`](../packages/guard/repeat-tool-reminder/src/index.ts)
+
+<a id="deepseek-aidsh-routines"></a>
+
+## `@deepseek-ai/dsh-routines`
+
+```ts config-catalog
+/** Plugin configuration. */
+export interface Config {
+  /** Persist path. */
+  statePath?: string
+}
+```
+
+Source: [`packages/grokbot/routines/src/index.ts:31`](../packages/grokbot/routines/src/index.ts)
 
 <a id="deepseek-aidsh-sandbox-local"></a>
 
@@ -3204,6 +3337,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 - `@deepseek-ai/dsh-client-ui-directory-picker-browse` ([`packages/client/ui-directory-picker-browse/src/index.ts`](../packages/client/ui-directory-picker-browse/src/index.ts))
 - `@deepseek-ai/dsh-client-ui-directory-picker-native` ([`packages/client/ui-directory-picker-native/src/index.ts`](../packages/client/ui-directory-picker-native/src/index.ts))
 - `@deepseek-ai/dsh-client-ui-goal` ([`packages/client/ui-goal/src/index.ts`](../packages/client/ui-goal/src/index.ts))
+- `@deepseek-ai/dsh-client-ui-grokbot` ([`packages/client/ui-grokbot/src/index.ts`](../packages/client/ui-grokbot/src/index.ts))
 - `@deepseek-ai/dsh-client-ui-input-trigger` ([`packages/client/ui-input-trigger/src/index.ts`](../packages/client/ui-input-trigger/src/index.ts))
 - `@deepseek-ai/dsh-client-ui-jobs` ([`packages/client/ui-jobs/src/index.ts`](../packages/client/ui-jobs/src/index.ts))
 - `@deepseek-ai/dsh-client-ui-layout` ([`packages/client/ui-layout/src/index.ts`](../packages/client/ui-layout/src/index.ts))
@@ -3290,6 +3424,7 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 - `@deepseek-ai/dsh-atomic-write` ([`packages/util/atomic-write/src/index.ts`](../packages/util/atomic-write/src/index.ts))
 - `@deepseek-ai/dsh-base` ([`packages/bundle/base/src/index.ts`](../packages/bundle/base/src/index.ts))
 - `@deepseek-ai/dsh-brand` ([`packages/util/brand/src/index.ts`](../packages/util/brand/src/index.ts))
+- `@deepseek-ai/dsh-bundle-grokbot` ([`packages/bundle/grokbot/src/index.ts`](../packages/bundle/grokbot/src/index.ts))
 - `@deepseek-ai/dsh-client-test-runtime` ([`packages/test-support/client-runtime/src/index.ts`](../packages/test-support/client-runtime/src/index.ts))
 - `@deepseek-ai/dsh-client-ui-primitives` ([`packages/client/ui-primitives/src/index.ts`](../packages/client/ui-primitives/src/index.ts))
 - `@deepseek-ai/dsh-client-ui-slots` ([`packages/client/ui-slots/src/index.ts`](../packages/client/ui-slots/src/index.ts))

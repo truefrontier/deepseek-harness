@@ -70,6 +70,7 @@ export function ConversationSessionHeader({
   const composerPhase = useSession(s => s.composerPhase)
   const blank = useSession(s => s.blank)
   const hideChrome = blank && composerPhase === 'blank'
+    && document.documentElement.dataset.grokbot === undefined
 
   return (
     <header

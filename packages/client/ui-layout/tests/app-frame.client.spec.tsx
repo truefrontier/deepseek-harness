@@ -188,12 +188,12 @@ describe('AppFrame', () => {
     selectedSessionBlank.current = true
     act(() => { rerenderFrame() })
     expect(tracks(frame)).toEqual([280, 0])
-    expect(instance.getSnapshot().details).toBe(360)
+    expect(instance.getSnapshot().details).toBe(0)
 
     selectedSession.current = 's-next' as SessionId
     selectedSessionBlank.current = false
     act(() => { rerenderFrame() })
-    expect(tracks(frame)).toEqual([280, 360])
+    expect(tracks(frame)).toEqual([280, 0])
 
     selectedSession.current = undefined
     act(() => { rerenderFrame() })
@@ -201,6 +201,15 @@ describe('AppFrame', () => {
     selectedSession.current = 's-test' as SessionId
     act(() => { rerenderFrame() })
     expect(tracks(frame)).toEqual([280, 0])
+  })
+
+  it('opens details on a blank Session when asked', () => {
+    selectedSession.current = 's-blank' as SessionId
+    selectedSessionBlank.current = true
+    const { frame, instance } = mountFrame()
+    expect(tracks(frame)).toEqual([280, 0])
+    act(() => { instance.actions.openDetails() })
+    expect(tracks(frame)).toEqual([280, 360])
   })
 
   it('keeps details closed when the first Session materializes', () => {

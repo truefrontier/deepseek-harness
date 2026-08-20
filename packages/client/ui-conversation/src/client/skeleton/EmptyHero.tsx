@@ -75,7 +75,7 @@ export function HeroGlow({ className }: { className?: string | undefined }) {
   // Stable filter id so multiple hero mounts do not collide in the DOM.
   const glowFilterId = `empty-glow-${useId().replace(/:/g, '')}`
   return (
-    <svg className={className} viewBox="0 0 1051 468" fill="none" aria-hidden="true">
+    <svg className={className} viewBox="0 0 1051 468" fill="none" aria-hidden="true" data-hero-glow="">
       <defs>
         <filter
           id={glowFilterId}
@@ -116,7 +116,7 @@ export interface HeroShellProps {
  */
 export function HeroShell({ t, renderSlot, children }: HeroShellProps) {
   return (
-    <div className={css.root}>
+    <div className={css.root} data-hero-shell="">
       <div className={css.stack}>
         <div className={css.headline}>
           {/* figma 34:10412: fish 34×25 leading the headline, gap 10. */}

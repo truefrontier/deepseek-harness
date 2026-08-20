@@ -89,7 +89,7 @@
    the shared entry translation is applied. */
 .logoRow {
   flex: none;
-  display: flex;
+  display: var(--dsh-sidebar-logo-row-display, flex);
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -114,7 +114,7 @@
 .brand {
   flex: 1;
   min-width: 0;
-  display: inline-flex;
+  display: var(--dsh-sidebar-brand-display, inline-flex);
   align-items: center;
   overflow: hidden;
   padding: 0;
@@ -185,13 +185,19 @@
 
 /* Rail logo swap: collapsed, the toggle rests as the whale mark (brand ink,
    no hover circle) and hovering reveals the panel icon — the expand
-   affordance (figma sidebar-hover flow). Expanded it is a plain panel icon. */
+   affordance (figma sidebar-hover flow). A profile may keep the panel icon
+   visible and hide the mark via the collapsed display tokens. Expanded it
+   is a plain panel icon. */
 .collapsed .toggle .panelIcon {
-  display: none;
+  display: var(--dsh-sidebar-collapsed-panel-icon-display, none);
 }
 
 .collapsed .toggle:hover .panelIcon {
   display: inline;
+}
+
+.collapsed .toggle .railMark {
+  display: var(--dsh-sidebar-collapsed-rail-mark-display, inline-flex);
 }
 
 .collapsed .toggle:hover .railMark {
@@ -228,7 +234,7 @@
    corners); collapsed it renders as the rail's plain icon control. */
 .newSession {
   flex: none;
-  display: flex;
+  display: var(--dsh-sidebar-new-session-display, flex);
   align-items: center;
   justify-content: center;
   gap: 6px;

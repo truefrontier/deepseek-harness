@@ -1,3 +1,6 @@
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -13,6 +16,7 @@ import InvariantRegistry from '@deepseek-ai/dsh-invariants'
 
 const sdk = vi.hoisted(() => ({
   create: vi.fn(),
+  connect: vi.fn(),
 }))
 
 vi.mock('e2b', async (importOriginal) => {
@@ -22,6 +26,10 @@ vi.mock('e2b', async (importOriginal) => {
   class FakeSandbox {
     static create(...args: unknown[]): unknown {
       return sdk.create(...args)
+    }
+
+    static connect(...args: unknown[]): unknown {
+      return sdk.connect(...args)
     }
   }
   return { ...actual, Sandbox: FakeSandbox }
@@ -54,8 +62,15 @@ function fakeSandbox(id = 'sandbox-1'): SandboxFixture {
   return { sandbox, makeDir, getInfo, run, kill }
 }
 
+async function persistState(prefix: string, filename: string, contents?: string): Promise<string> {
+  const statePath = join(await mkdtemp(join(tmpdir(), prefix)), filename)
+  if (contents !== undefined) await writeFile(statePath, contents)
+  return statePath
+}
+
 beforeEach(() => {
   sdk.create.mockReset()
+  sdk.connect.mockReset()
   vi.unstubAllEnvs()
 })
 
@@ -218,6 +233,109 @@ describe('E2BRuntime', () => {
     const ctx = new Context()
     await expect(ctx.plugin(E2BRuntime, config)).rejects.toThrow(message)
     expect(sdk.create).not.toHaveBeenCalled()
+  })
+
+  it('persist reconnects from the stored id and skips kill on disposal', async () => {
+    const fixture = fakeSandbox('persisted')
+    const created = fakeSandbox('created')
+    sdk.connect.mockResolvedValue(fixture.sandbox)
+    sdk.create.mockResolvedValue(created.sandbox)
+    const statePath = await persistState('dsh-e2b-state-', 'e2b-sandbox.json', '{"sandboxId":"persisted"}\n')
+    const ctx = new Context()
+    const fiber = await ctx.plugin(E2BRuntime, {
+      apiKey: 'test-key', persist: true, statePath,
+    })
+    await expect(ctx.e2b.getSandbox()).resolves.toBe(fixture.sandbox)
+    expect(sdk.connect).toHaveBeenCalledWith('persisted', {
+      apiKey: 'test-key', timeoutMs: 300_000,
+    })
+    expect(sdk.create).not.toHaveBeenCalled()
+    expect(ctx.e2b.persist).toBe(true)
+    await fiber.dispose()
+    expect(fixture.kill).not.toHaveBeenCalled()
+  })
+
+  it('persist recover reconnects and reset replaces the live handle', async () => {
+    const created = fakeSandbox('new-1')
+    const recovered = fakeSandbox('new-2')
+    const reset = fakeSandbox('new-3')
+    sdk.connect.mockResolvedValue(recovered.sandbox)
+    sdk.create.mockResolvedValueOnce(created.sandbox).mockResolvedValueOnce(reset.sandbox)
+    const statePath = await persistState('dsh-e2b-reset-', 'state.json')
+    const ctx = new Context()
+    await ctx.plugin(E2BRuntime, { apiKey: 'test-key', persist: true, statePath })
+    await expect(ctx.e2b.getSandbox()).resolves.toBe(created.sandbox)
+    await expect(ctx.e2b.recover()).resolves.toBe(recovered.sandbox)
+    await expect(ctx.e2b.reset()).resolves.toBe(reset.sandbox)
+    expect(recovered.kill).toHaveBeenCalled()
+  })
+
+  it('persist creates when the stored sandbox is already gone', async () => {
+    const missing = new SandboxNotFoundError('gone')
+    const created = fakeSandbox('replacement')
+    sdk.connect.mockRejectedValue(missing)
+    sdk.create.mockResolvedValue(created.sandbox)
+    const statePath = await persistState('dsh-e2b-stale-', 'state.json', '{"sandboxId":"stale"}\n')
+    const ctx = new Context()
+    await ctx.plugin(E2BRuntime, { apiKey: 'test-key', persist: true, statePath })
+    await expect(ctx.e2b.getSandbox()).resolves.toBe(created.sandbox)
+    expect(sdk.connect).toHaveBeenCalledWith('stale', {
+      apiKey: 'test-key', timeoutMs: 300_000,
+    })
+  })
+
+  it('persist without a key loads and fails at getSandbox', async () => {
+    const original = process.env.E2B_API_KEY
+    delete process.env.E2B_API_KEY
+    try {
+      const ctx = new Context()
+      const fiber = await ctx.plugin(E2BRuntime, { persist: true })
+      const service = ctx.e2b
+      await expect(service.getSandbox()).rejects.toThrow(/configure apiKey/)
+      await expect(service.recover()).rejects.toThrow(/configure apiKey/)
+      await expect(service.reset()).rejects.toThrow(/configure apiKey/)
+      await fiber.dispose()
+      expect(sdk.create).not.toHaveBeenCalled()
+      await expect(service.recover()).rejects.toThrow(/disposing/)
+      await expect(service.reset()).rejects.toThrow(/disposing/)
+    } finally {
+      if (original === undefined) delete process.env.E2B_API_KEY
+      else process.env.E2B_API_KEY = original
+    }
+  })
+
+  it('persist surfaces a connect failure that is not an already-gone sandbox', async () => {
+    const failure = new Error('network')
+    sdk.connect.mockRejectedValue(failure)
+    const statePath = await persistState('dsh-e2b-connect-', 'e2b-sandbox.json', '{"sandboxId":"persisted"}\n')
+    const ctx = new Context()
+    const fiber = await ctx.plugin(E2BRuntime, { apiKey: 'test-key', persist: true, statePath })
+    await expect(ctx.e2b.getSandbox()).rejects.toThrow('network')
+    await fiber.dispose()
+  })
+
+  it('reset accepts an already-gone sandbox then creates a replacement', async () => {
+    const live = fakeSandbox('live')
+    const next = fakeSandbox('next')
+    live.kill.mockRejectedValue(new SandboxNotFoundError('gone'))
+    sdk.create.mockResolvedValueOnce(live.sandbox).mockResolvedValue(next.sandbox)
+    const statePath = await persistState('dsh-e2b-gone-', 'state.json')
+    const ctx = new Context()
+    await ctx.plugin(E2BRuntime, { apiKey: 'test-key', persist: true, statePath })
+    await ctx.e2b.getSandbox()
+    await expect(ctx.e2b.reset()).resolves.toBe(next.sandbox)
+  })
+
+  it('reset does not swallow an unexpected kill failure', async () => {
+    const live = fakeSandbox('live')
+    const failure = new Error('kill failed')
+    live.kill.mockRejectedValue(failure)
+    sdk.create.mockResolvedValue(live.sandbox)
+    const statePath = await persistState('dsh-e2b-kill-', 'state.json')
+    const ctx = new Context()
+    await ctx.plugin(E2BRuntime, { apiKey: 'test-key', persist: true, statePath })
+    await ctx.e2b.getSandbox()
+    await expect(ctx.e2b.reset()).rejects.toThrow('kill failed')
   })
 
   it('requires a key when both config and the environment omit it', async () => {

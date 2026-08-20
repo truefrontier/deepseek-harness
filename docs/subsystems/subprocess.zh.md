@@ -260,7 +260,7 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.e2b` — `E2BRuntime`
 
-Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout or disposal. Creation begins at plugin construction; adapters await getSandbox before their first operation.
+Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout or disposal unless Config.persist is true. Creation begins at plugin construction when an API key is present; adapters await getSandbox before their first operation.
 
 ```ts cordis-catalog
 /**
@@ -269,9 +269,21 @@ Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout 
  * @throws when E2B rejects creation or the service is disposing.
  */
 async getSandbox(): Promise<Sandbox>
+
+/**
+ * Reconnect using the persist file, or create a sandbox when none is stored.
+ * @returns the live SDK handle after reconnect.
+ */
+async recover(): Promise<Sandbox>
+
+/**
+ * Delete the live sandbox (if any), drop the persist file, and create a new one.
+ * @returns the replacement SDK handle.
+ */
+async reset(): Promise<Sandbox>
 ```
 
-Source: [`packages/e2b/e2b/src/index.ts:74`](../../packages/e2b/e2b/src/index.ts)
+Source: [`packages/e2b/e2b/src/index.ts:107`](../../packages/e2b/e2b/src/index.ts)
 
 <a id="ctxsubprocess--subprocessruntime-abstract-seam"></a>
 

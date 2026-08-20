@@ -20,7 +20,7 @@ Shared lifecycle owner for one E2B sandbox. The filesystem and subprocess adapte
   name: '@deepseek-ai/dsh-fs-e2b'
 ```
 
-`apiKey` is optional and otherwise reads `E2B_API_KEY`; the key configures the host SDK connection and is never installed in the sandbox. `cwd` defaults to `/home/user/workspace` and must be an absolute POSIX path. `timeoutMs` defaults to five minutes and controls the sandbox lifetime; expiry deletes the sandbox.
+`apiKey` is optional and otherwise reads `E2B_API_KEY`; the key configures the host SDK connection and is never installed in the sandbox. `cwd` defaults to `/home/user/workspace` and must be an absolute POSIX path. `timeoutMs` defaults to five minutes and controls the sandbox lifetime; expiry deletes the sandbox. `persist` (default false) writes the sandbox id to `statePath` (default `$DSH_HOME/storages/e2b-sandbox.json`) and skips deletion on disposal so a later process can `Sandbox.connect`. `recover()` reconnects from that file; `reset()` kills the live sandbox, clears the file, and creates a new one. Persist mode without a key loads the plugin and fails at `getSandbox()`.
 
 ## Lifecycle and ownership
 
@@ -39,6 +39,6 @@ No direct invalidation; this package does not contribute request tokens.
 ## Known Limitations and Deferred Work
 
 - **This is not a whole-harness runtime** — Cordis services, agent/session state, session logs, LLM requests, skills, and SDK-side buffers stay in the host process.
-- **Sandbox state is ephemeral** — disposal and timeout delete the sandbox; reconnect, pause/leave retention, templates, volumes, and snapshots are outside this POC.
+- **Timeout still deletes a live sandbox** — `persist` reconnects after host disposal; E2B `onTimeout: kill` still removes the remote VM when `timeoutMs` elapses. Pause/leave retention, templates, volumes, and snapshots stay outside this POC.
 - **No deployment platform is configured** — network policy, host-workspace synchronization, and sandbox discovery are outside this POC.
 - **`cwd` is a resolution convention, not containment** — adapters and commands can address other sandbox paths; E2B network access retains the base image's policy.

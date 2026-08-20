@@ -426,6 +426,13 @@ describe('ConversationRoot resident composer', () => {
     expect(b.view.getByRole('textbox')).toBeTruthy()
   })
 
+  it('keeps blank-session header chrome when grokbot is mounted', () => {
+    document.documentElement.dataset.grokbot = ''
+    const b = mount(conversationSnapshot({ composerPhase: 'blank', blank: true }))
+    expect(b.view.container.querySelector('header')?.getAttribute('aria-hidden')).toBeNull()
+    delete document.documentElement.dataset.grokbot
+  })
+
   it('same textarea DOM node survives the hero → active flip into the sticky scrollport', () => {
     const b = mount(conversationSnapshot({ composerPhase: 'blank', blank: true }))
     const before = b.view.getByRole('textbox')

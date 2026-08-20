@@ -1,0 +1,65 @@
+# The grokbot bundle patch: teammate Bots over the web-app surface.
+# Applied after dsh-base and dsh-web-app. Rows here override earlier layers
+# by id. A patch replaces the targeted row's whole `config`.
+#
+# Local subprocess + fs-sandbox stay disabled so e2b owns ctx.fs / ctx.subprocess.
+# ui-workspace stays disabled so ui-grokbot can occupy sidebar.workspaces.
+
+- id: system-prompt
+  config:
+    persona: >-
+      You are a teammate Bot sharing `/workspace` on the Agent Computer with the
+      other Bots. Your working directory is {{cwd}}. Use computer_use for the
+      shared desktop. Never type passwords, 2FA codes, or CAPTCHA solutions;
+      ask the human to take over. Local bash is gated by Auto Review. When the
+      human asks you to add a teammate, specialist, or agent they can talk to
+      later, call create_bot with name, title, job, and description. That Bot
+      appears on the roster. Nested specialists stay inside this chat and never
+      appear on the roster.
+
+- id: subprocess
+  disabled: true
+
+- id: fs-sandbox
+  disabled: true
+
+- id: ui-workspace
+  disabled: true
+
+- insert:
+    - id: e2b
+      name: '@deepseek-ai/dsh-e2b'
+      config:
+        persist: true
+        cwd: /home/user/workspace
+        timeoutMs: 3600000
+
+    - id: fs-e2b
+      name: '@deepseek-ai/dsh-fs-e2b'
+
+    - id: subprocess-e2b
+      name: '@deepseek-ai/dsh-subprocess-e2b'
+
+    - id: time-context
+      name: '@deepseek-ai/dsh-time-context'
+
+    - id: schedule
+      name: '@deepseek-ai/dsh-schedule'
+
+    - id: bot-roster
+      name: '@deepseek-ai/dsh-bot-roster'
+
+    - id: computer-use
+      name: '@deepseek-ai/dsh-computer-use'
+
+    - id: routines
+      name: '@deepseek-ai/dsh-routines'
+
+    - id: auto-review
+      name: '@deepseek-ai/dsh-auto-review'
+
+    - id: mcp-plugins
+      name: '@deepseek-ai/dsh-mcp-plugins'
+
+    - id: ui-grokbot
+      name: '@deepseek-ai/dsh-client-ui-grokbot'

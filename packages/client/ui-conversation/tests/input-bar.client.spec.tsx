@@ -1505,6 +1505,20 @@ describe('command launcher chrome and control seats', () => {
     expect(attachmentOwner(live.slotCalls).canAcceptDrop).toBe(true)
   })
 
+  it('uses a grokbot Message placeholder and a single text row', () => {
+    document.documentElement.dataset.grokbot = ''
+    document.documentElement.dataset.grokbotName = 'Studio'
+    const { textarea, view } = bench({ placeholder: 'Describe what you want to build' })
+    document.documentElement.dispatchEvent(new Event('grokbot-name'))
+    expect(view.getByPlaceholderText('Message Studio')).toBeTruthy()
+    expect(textarea.rows).toBe(1)
+    expect(view.container.querySelector('[data-composer-row]')).toBeTruthy()
+    expect(view.container.querySelector('[data-composer-tools]')).toBeTruthy()
+    expect(view.container.querySelector('[data-composer-trailing]')).toBeTruthy()
+    delete document.documentElement.dataset.grokbot
+    delete document.documentElement.dataset.grokbotName
+  })
+
   it('disabled locks the Access chip and command launcher (running does not)', () => {
     const permissions = { options: [{ value: 'workspace-write', name: 'workspace-write' }], currentValue: 'workspace-write' }
     const { view } = bench({ disabled: true, permissions })

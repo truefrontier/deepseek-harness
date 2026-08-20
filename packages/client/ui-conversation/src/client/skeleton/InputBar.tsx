@@ -6,7 +6,7 @@
  * region-slot content) ride the owner props. Session facts
  * (running/removed/promptError) are self-selected via useSession. */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ChangeEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import {
@@ -34,6 +34,15 @@ import css from './InputBar.module.css'
 /** Decoration product of the no-session state (no machine, empty draft). */
 const INERT_DECORATIONS: DraftDecorations = { token: null, chips: [], textRefs: [], hint: null }
 
+function subscribeGrokbotName(onChange: () => void): () => void {
+  document.documentElement.addEventListener('grokbot-name', onChange)
+  return () => { document.documentElement.removeEventListener('grokbot-name', onChange) }
+}
+
+function grokbotNameSnapshot(): string {
+  return document.documentElement.dataset.grokbotName ?? ''
+}
+
 export type InputBarProps = ComposerBarProps
 
 export function InputBar({
@@ -45,6 +54,9 @@ export function InputBar({
   placeholder, accessory, overlay, leftItems, rightItems, footer,
 }: InputBarProps) {
   const input = useInput(s => s)
+  const grokbotName = useSyncExternalStore(subscribeGrokbotName, grokbotNameSnapshot, grokbotNameSnapshot)
+  const grokbot = document.documentElement.dataset.grokbot !== undefined
+  const grokbotPlaceholder = grokbotName.length > 0 ? `Message ${grokbotName}` : undefined
   const notice = useNotices(s => s)
   const lexicon = useLexicon(s => s)
   const commandMenuOpen = useMenuLauncher(source => source === 'command')
@@ -669,7 +681,7 @@ export function InputBar({
               aria-haspopup={workspaceTrigger ? 'menu' : undefined}
               aria-expanded={workspaceTrigger ? workspacePickerOpen : undefined}
               data-phase={input?.phase ?? 'inert'}
-              placeholder={placeholder ?? (parentOffline
+              placeholder={grokbotPlaceholder ?? placeholder ?? (parentOffline
                 ? t('placeholder.parentOffline')
                 : disabled
                   ? t('placeholder.unavailable')
@@ -679,7 +691,7 @@ export function InputBar({
                   : canSteerQueue
                     ? t('placeholder.steerQueue')
                     : planActive ? t('placeholder.plan') : t('placeholder.default'))}
-              rows={2}
+              rows={grokbot ? 1 : 2}
               onChange={onChange}
               onKeyDown={onKeyDown}
               onSelect={onSelect}
@@ -692,8 +704,8 @@ export function InputBar({
             <div ref={mirrorRef} aria-hidden className={css.mirror} data-input-mirror>{`${draft}\n`}</div>
           </div>
         </div>
-        <div className={css.row}>
-          <div className={css.tools}>
+        <div className={css.row} data-composer-row="">
+          <div className={css.tools} data-composer-tools="">
             <Tooltip label={t('input.commands')} side="top" delayMs={500}>
               <button
                 type="button"
@@ -714,7 +726,7 @@ export function InputBar({
             </div>
             {leftItems}
           </div>
-          <div className={css.trailing}>
+          <div className={css.trailing} data-composer-trailing="">
             {rightItems}
             {renderSlot('conversation.input.model', { locked: modelSeatLocked })}
             <ContextMeter useProjection={useProjection} t={t} />
@@ -723,6 +735,7 @@ export function InputBar({
                 <button
                   type="button"
                   className={css.primary}
+                  data-composer-primary=""
                   aria-label={t('input.stop')}
                   disabled={stop === undefined}
                   onMouseDown={keepFocus}
@@ -738,6 +751,7 @@ export function InputBar({
               <button
                 type="button"
                 className={css.primary}
+                data-composer-primary=""
                 aria-label={primaryLabel}
                 disabled={primaryStops ? stop === undefined : empty || disabled || machineBusy}
                 onMouseDown={keepFocus}

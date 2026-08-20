@@ -59,6 +59,13 @@ describe('SidebarRoot.module.css', () => {
   })
 
   it('gives shell rail controls the same base anchor for their shared translation', () => {
+    expect(declarations('.logoRow')?.get('display')).toBe('var(--dsh-sidebar-logo-row-display, flex)')
+    expect(declarations('.collapsed .toggle .panelIcon')?.get('display')).toBe(
+      'var(--dsh-sidebar-collapsed-panel-icon-display, none)',
+    )
+    expect(declarations('.collapsed .toggle .railMark')?.get('display')).toBe(
+      'var(--dsh-sidebar-collapsed-rail-mark-display, inline-flex)',
+    )
     expect(declarations('.collapsed .logoRow')?.get('justify-content')).toBe('flex-start')
     expect(declarations('.collapsed .newSession')?.get('align-self')).toBe('flex-start')
     expect(declarations('.collapsed .newSession')?.get('width')).toBe('36px')

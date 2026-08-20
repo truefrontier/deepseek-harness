@@ -458,6 +458,59 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'bots',
+    summary: 'Durable Bot roster.',
+    description: 'Durable Bot roster. Hide does not pause routines; delete drops that Bot\'s session binding and group membership, not the shared computer.',
+    methods: [
+      {
+        signature: 'async snapshot(): Promise<RosterState>',
+        description: 'Snapshot the roster after the persist file loads.',
+        parameters: [],
+        returns: 'the current state.',
+      },
+      {
+        signature: 'async addBot(input: CreateBotInput): Promise<BotRecord>',
+        description: 'Create a Bot.',
+        parameters: [{ name: 'input', description: 'identity fields.' }],
+        returns: 'the created Bot.',
+      },
+      {
+        signature: 'async duplicate(id: string): Promise<BotRecord>',
+        description: 'Duplicate a Bot without session history.',
+        parameters: [{ name: 'id', description: 'source Bot.' }],
+        returns: 'the copy.',
+      },
+      {
+        signature: 'async patchBot(id: string, patch: UpdateBotInput): Promise<BotRecord>',
+        description: 'Patch a Bot.',
+        parameters: [{ name: 'id', description: 'Bot id.' }, { name: 'patch', description: 'fields to change.' }],
+        returns: 'the updated Bot.',
+      },
+      {
+        signature: 'async removeBot(id: string): Promise<void>',
+        description: 'Delete a Bot.',
+        parameters: [{ name: 'id', description: 'Bot id.' }],
+      },
+      {
+        signature: 'async addGroup(input: CreateGroupInput): Promise<GroupRecord>',
+        description: 'Create a group.',
+        parameters: [{ name: 'input', description: 'name and members.' }],
+        returns: 'the group.',
+      },
+      {
+        signature: 'async patchGroup(id: string, patch: UpdateGroupInput): Promise<GroupRecord>',
+        description: 'Patch a group.',
+        parameters: [{ name: 'id', description: 'group id.' }, { name: 'patch', description: 'fields to change.' }],
+        returns: 'the updated group.',
+      },
+      {
+        signature: 'async removeGroup(id: string): Promise<void>',
+        description: 'Delete a group.',
+        parameters: [{ name: 'id', description: 'group id.' }],
+      },
+    ],
+  },
+  {
     key: 'clientModules',
     summary: 'The web plugin table service: incremental `dsh.client` scan + wire composition + bundle route + index tap.',
     description: 'The web plugin table service: incremental `dsh.client` scan + wire composition + bundle route + index tap. Construction runs the activation scan synchronously — a malformed declaration or missing bundle among the already-loaded entries aggregates into one loud throw (FAILED fiber; the boot activation audit reports it).',
@@ -576,6 +629,34 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'computerUse',
+    summary: 'Shared desktop control: one `computer_use` tool, takeover, and `/grokbot/computer/frame`.',
+    description: 'Shared desktop control: one `computer_use` tool, takeover, and `/grokbot/computer/frame`.',
+    methods: [
+      {
+        signature: 'takeover: boolean = false',
+        description: 'True while a human owns the desktop; tools refuse and HTTP still streams frames.',
+        parameters: [],
+      },
+      {
+        signature: 'setDesktop(desktop: DesktopComputer): void',
+        description: 'Replace the desktop driver (tests and alternate providers).',
+        parameters: [{ name: 'desktop', description: 'next driver.' }],
+      },
+      {
+        signature: 'async run(args: ComputerUseArgs): Promise<string>',
+        description: 'Run one action against the live desktop.',
+        parameters: [{ name: 'args', description: 'canonical action.' }],
+        returns: 'model-facing acknowledgement.',
+      },
+      {
+        signature: 'setTakeover(active: boolean): void',
+        description: 'Pause model desktop control. Human input must use the live frame, not chat.',
+        parameters: [{ name: 'active', description: 'takeover flag.' }],
+      },
+    ],
+  },
+  {
     key: 'credentials',
     summary: 'Abstract credential service.',
     description: 'Abstract credential service. Providers implement the four operations over their source layers; one seam-wide rule binds them all: an empty stored value is absent everywhere — `resolve` skips it, `describe` reports it unconfigured — so a blank never masquerades as a configured secret.',
@@ -619,8 +700,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'e2b',
-    summary: 'Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout or disposal.',
-    description: 'Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout or disposal. Creation begins at plugin construction; adapters await getSandbox before their first operation.',
+    summary: 'Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout or disposal unless Config.persist is true.',
+    description: 'Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout or disposal unless Config.persist is true. Creation begins at plugin construction when an API key is present; adapters await getSandbox before their first operation.',
     methods: [
       {
         signature: 'readonly cwd: string',
@@ -633,11 +714,28 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
       },
       {
+        signature: 'readonly persist: boolean',
+        description: 'Whether disposal leaves the remote sandbox for a later reconnect.',
+        parameters: [],
+      },
+      {
         signature: 'async getSandbox(): Promise<Sandbox>',
         description: 'Return the shared live SDK handle.',
         parameters: [],
         returns: 'the created sandbox after the configured cwd exists.',
         throws: ['when E2B rejects creation or the service is disposing.'],
+      },
+      {
+        signature: 'async recover(): Promise<Sandbox>',
+        description: 'Reconnect using the persist file, or create a sandbox when none is stored.',
+        parameters: [],
+        returns: 'the live SDK handle after reconnect.',
+      },
+      {
+        signature: 'async reset(): Promise<Sandbox>',
+        description: 'Delete the live sandbox (if any), drop the persist file, and create a new one.',
+        parameters: [],
+        returns: 'the replacement SDK handle.',
       },
     ],
   },
@@ -1058,6 +1156,45 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Select whether plan mode should be active. Between turns the method appends the change immediately because no in-turn pre-step will run until another prompt starts a turn. The open-turn fold is the idle signal: agent status stays `running` through post-turn checkpointing, when no further in-turn pre-step runs. During an open turn the selection remains pending until the next accepted in-turn pre-step. Repeated selection of the current or already-pending state is a no-op.',
         parameters: [{ name: 'agent', description: 'The agent to switch.' }, { name: 'active', description: 'Whether plan mode should be active.' }],
         returns: 'what happened: `committed` (logged now), `queued` (awaiting the next accepted in-turn pre-step), `cancelled` (an opposite pending selection was cleared; the logged state already matches), or `noop` (already in that state).',
+      },
+    ],
+  },
+  {
+    key: 'routines',
+    summary: 'Host-timer routine table keyed by Bot.',
+    description: 'Host-timer routine table keyed by Bot.',
+    methods: [
+      {
+        signature: 'async snapshot(): Promise<RoutineRecord[]>',
+        description: 'Snapshot after load.',
+        parameters: [],
+        returns: 'current routines.',
+      },
+      {
+        signature: 'async add(input: CreateRoutineInput): Promise<RoutineRecord>',
+        description: 'Create a routine and arm its timer.',
+        parameters: [{ name: 'input', description: 'create fields.' }],
+        returns: 'the record.',
+      },
+      {
+        signature: 'async setEnabled(id: string, enabled: boolean): Promise<void>',
+        description: 'Pause or resume.',
+        parameters: [{ name: 'id', description: 'routine id.' }, { name: 'enabled', description: 'next flag.' }],
+      },
+      {
+        signature: 'async remove(id: string): Promise<void>',
+        description: 'Delete one routine.',
+        parameters: [{ name: 'id', description: 'routine id.' }],
+      },
+      {
+        signature: 'async removeForBot(botId: string): Promise<void>',
+        description: 'Drop routines for a deleted Bot.',
+        parameters: [{ name: 'botId', description: 'owner.' }],
+      },
+      {
+        signature: 'async fire(id: string): Promise<void>',
+        description: 'Test-run now (also used by the host timer).',
+        parameters: [{ name: 'id', description: 'routine id.' }],
       },
     ],
   },
@@ -2841,6 +2978,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface BashEnvVariableInfo extends BashEnvVariable {\n    contributor: string;\n    key: DshEnvironmentKey;\n}',
   },
   {
+    name: 'BotRecord',
+    declaration: 'export interface BotRecord {\n    id: BotId;\n    name: string;\n    title: string;\n    description: string;\n    job: string;\n    avatar: string;\n    pinned: boolean;\n    hidden: boolean;\n    sessionId: string;\n    createdAt: number;\n}',
+  },
+  {
     name: 'Branded',
     declaration: 'export type Branded<B extends string> = string & {\n    readonly [BRAND]: B;\n};',
   },
@@ -2933,6 +3074,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type CompactionTrigger = \'pressure\' | \'context-overflow\';',
   },
   {
+    name: 'ComputerUseArgs',
+    declaration: 'export type ComputerUseArgs = {\n    action: \'screenshot\';\n} | {\n    action: \'click\';\n    x: number;\n    y: number;\n    button?: \'left\' | \'right\' | \'middle\';\n} | {\n    action: \'type\';\n    text: string;\n} | {\n    action: \'scroll\';\n    x: number;\n    y: number;\n    deltaX?: number;\n    deltaY?: number;\n} | {\n    action: \'wait\';\n    durationMs: number;\n};',
+  },
+  {
     name: 'ConfinedArgv',
     declaration: 'export interface ConfinedArgv {\n    argv: string[];\n    enforcement: SandboxEnforcement;\n    denialSignatures: readonly string[];\n    runnerFailureRules: readonly RunnerFailureRule[];\n}',
   },
@@ -3013,12 +3158,24 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface CreateAgentOptions {\n    readonly sessionId: SessionId;\n    readonly meta?: {\n        readonly cwd?: string;\n        readonly parentSession?: SessionId;\n        readonly seedLength?: number;\n        readonly origin?: \'subagent\';\n        readonly delegationDepth?: number;\n        readonly agentPreset?: string;\n    };\n    readonly seed?: readonly SessionEvent[];\n    readonly agentOptions?: AgentOptions;\n    readonly signal?: AbortSignal;\n    readonly setup?: AgentSetup;\n}',
   },
   {
+    name: 'CreateBotInput',
+    declaration: 'export interface CreateBotInput {\n    name: string;\n    title?: string;\n    description?: string;\n    job?: string;\n    avatar?: string;\n}',
+  },
+  {
     name: 'CreateGoalRequest',
     declaration: 'export interface CreateGoalRequest {\n    readonly objective: string;\n    readonly maxGoalRounds?: number;\n}',
   },
   {
     name: 'CreateGoalResult',
     declaration: 'export interface CreateGoalResult {\n    readonly ref: GoalRef;\n}',
+  },
+  {
+    name: 'CreateGroupInput',
+    declaration: 'export interface CreateGroupInput {\n    name: string;\n    title?: string;\n    memberIds: readonly string[];\n}',
+  },
+  {
+    name: 'CreateRoutineInput',
+    declaration: 'export interface CreateRoutineInput {\n    botId: string;\n    title: string;\n    prompt: string;\n    timezone?: string;\n    kind: \'at\' | \'every\';\n    weekday?: number;\n    hour?: number;\n    minute?: number;\n    everySeconds?: number;\n}',
   },
   {
     name: 'CreateSessionOptions',
@@ -3035,6 +3192,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'CredentialRef',
     declaration: 'export type CredentialRef = Branded<\'CredentialRef\'>;',
+  },
+  {
+    name: 'DesktopComputer',
+    declaration: 'export interface DesktopComputer {\n    screenshot(): Promise<Buffer>;\n    click(x: number, y: number, button: \'left\' | \'right\' | \'middle\'): Promise<void>;\n    type(text: string): Promise<void>;\n    scroll(x: number, y: number, deltaX: number, deltaY: number): Promise<void>;\n    wait(durationMs: number): Promise<void>;\n}',
   },
   {
     name: 'DiffCallView',
@@ -3251,6 +3412,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'GoalView',
     declaration: 'export interface GoalView extends GoalSnapshot {\n    readonly roundsStarted: number;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly activation: GoalActivation;\n}',
+  },
+  {
+    name: 'GroupRecord',
+    declaration: 'export interface GroupRecord {\n    id: GroupId;\n    name: string;\n    title: string;\n    memberIds: BotId[];\n    pinned: boolean;\n    hidden: boolean;\n    sessionId: string;\n    createdAt: number;\n}',
   },
   {
     name: 'ImageAttachmentLimits',
@@ -3751,6 +3916,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ResumeAgentOptions',
     declaration: 'export interface ResumeAgentOptions {\n    readonly resumeSessionId: SessionId;\n    readonly agentOptions?: AgentOptions;\n    readonly signal?: AbortSignal;\n    readonly setup?: AgentSetup;\n}',
+  },
+  {
+    name: 'RosterState',
+    declaration: 'export interface RosterState {\n    bots: BotRecord[];\n    groups: GroupRecord[];\n}',
+  },
+  {
+    name: 'RoutineId',
+    declaration: 'export type RoutineId = string & {\n    readonly __brand: \'RoutineId\';\n};',
+  },
+  {
+    name: 'RoutineRecord',
+    declaration: 'export interface RoutineRecord {\n    id: RoutineId;\n    botId: string;\n    title: string;\n    prompt: string;\n    enabled: boolean;\n    timezone: string;\n    kind: \'at\' | \'every\';\n    weekday: number;\n    hour: number;\n    minute: number;\n    everySeconds: number;\n    lastRuns: RoutineRun[];\n}',
+  },
+  {
+    name: 'RoutineRun',
+    declaration: 'export interface RoutineRun {\n    at: number;\n    status: \'ok\' | \'skipped\' | \'error\';\n    detail: string;\n}',
   },
   {
     name: 'RpcError',
@@ -4703,6 +4884,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'TypertTypeModel',
     declaration: 'export interface TypertTypeModel {\n    readonly name: string;\n    readonly declaration: string;\n}',
+  },
+  {
+    name: 'UpdateBotInput',
+    declaration: 'export interface UpdateBotInput {\n    name?: string;\n    title?: string;\n    description?: string;\n    job?: string;\n    avatar?: string;\n    pinned?: boolean;\n    hidden?: boolean;\n    sessionId?: string;\n}',
+  },
+  {
+    name: 'UpdateGroupInput',
+    declaration: 'export interface UpdateGroupInput {\n    name?: string;\n    title?: string;\n    memberIds?: readonly string[];\n    pinned?: boolean;\n    hidden?: boolean;\n    sessionId?: string;\n}',
   },
   {
     name: 'UpdateTeamTaskRequest',

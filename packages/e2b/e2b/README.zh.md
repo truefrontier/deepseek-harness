@@ -20,7 +20,7 @@
   name: '@deepseek-ai/dsh-fs-e2b'
 ```
 
-`apiKey` 可省略；省略时读取 `E2B_API_KEY`。该密钥只配置宿主 SDK 连接，绝不会安装进沙箱。`cwd` 默认为 `/home/user/workspace`，并且必须是绝对 POSIX 路径。`timeoutMs` 默认为 5 分钟并控制沙箱生命周期；超时会删除沙箱。
+`apiKey` 可省略；省略时读取 `E2B_API_KEY`。该密钥只配置宿主 SDK 连接，绝不会安装进沙箱。`cwd` 默认为 `/home/user/workspace`，并且必须是绝对 POSIX 路径。`timeoutMs` 默认为 5 分钟并控制沙箱生命周期；超时会删除沙箱。`persist`（默认 false）把沙箱 id 写到 `statePath`（默认 `$DSH_HOME/storages/e2b-sandbox.json`），并在释放时跳过删除，以便后续进程可以 `Sandbox.connect`。`recover()` 从该文件重连；`reset()` 杀掉当前沙箱、清空文件并创建新沙箱。持久模式下没有密钥时仍能加载插件，但会在 `getSandbox()` 失败。
 
 ## 生命周期与所有权
 
@@ -39,6 +39,6 @@
 ## 已知限制与延后工作
 
 - **这不是完整的 harness 运行时**：Cordis 服务、agent（智能体）／会话状态、会话日志、LLM（大语言模型）请求、skill（技能）和 SDK 侧缓冲仍留在宿主进程中。
-- **沙箱状态是短暂的**：资源释放和超时都会删除沙箱；重新连接、pause/leave 保留、模板、卷和快照均不在本 POC 范围内。
+- **超时仍会删除正在运行的沙箱**：`persist` 在宿主释放后可以重连；当 `timeoutMs` 到期时，E2B 的 `onTimeout: kill` 仍会移除远程虚拟机。暂停／离开保留、模板、卷和快照仍不在本 POC 范围内。
 - **没有配置部署平台**：网络策略、宿主工作区同步和沙箱发现均不在本 POC 范围内。
 - **`cwd` 是解析约定，而不是包含边界**：适配器和命令可以访问沙箱中的其他路径；E2B 网络访问也继续采用基础镜像的策略。
