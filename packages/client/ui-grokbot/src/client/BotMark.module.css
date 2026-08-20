@@ -1,0 +1,20 @@
+.mark,
+.tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.mark svg {
+  fill: hsl(var(--grokbot-avatar-hue, 210) 58% 54%);
+}
+
+.tile {
+  border-radius: 18px;
+  background: hsl(var(--grokbot-avatar-hue, 210) 58% 54%);
+}
+
+.tile svg {
+  fill: #fff;
+}
